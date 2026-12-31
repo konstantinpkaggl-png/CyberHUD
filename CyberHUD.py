@@ -208,6 +208,14 @@ class CyberHUD(QWidget):
         self.last_net_io = psutil.net_io_counters()
         self.last_time = time.time()
         
+        # Кеширование предыдущих значений для предотвращения лишних перерисовок
+        self.last_cpu_percent = 0.0
+        self.last_ram_percent = 0.0
+        self.last_disk_percent = 0.0
+        self.last_net_down = 0.0
+        self.last_net_up = 0.0
+        self.last_top_processes = ["", "", ""]
+        
         # Инициализация UI
         self.init_ui()
         self.init_tray()
@@ -215,10 +223,15 @@ class CyberHUD(QWidget):
         # Настройка поверх всех окон
         self.setWindowFlag(Qt.WindowType.WindowStaysOnTopHint, self.config["always_on_top"])
         
-        # Таймер обновления данных (1 секунда)
-        self.update_timer = QTimer()
-        self.update_timer.timeout.connect(self.update_stats)
-        self.update_timer.start(1000)
+        # Быстрый таймер обновления CPU/RAM/DISK/NETWORK (1.5 секунды)
+        self.fast_timer = QTimer()
+        self.fast_timer.timeout.connect(self.update_fast_stats)
+        self.fast_timer.start(1500)
+        
+        # Медленный таймер обновления топ-процессов (5 секунд)
+        self.slow_timer = QTimer()
+        self.slow_timer.timeout.connect(self.update_top_processes)
+        self.slow_timer.start(5000)
         
         # Поток для пинга
         self.ping_thread = PingThread()
@@ -676,7 +689,8 @@ class CyberHUD(QWidget):
     def quit_app(self):
         """Завершает приложение"""
         self.save_config()
-        self.update_timer.stop()
+        self.fast_timer.stop()
+        self.slow_timer.stop()
         self.ping_thread.stop()
         self.ping_thread.wait()
         self.tray_icon.hide()
@@ -689,10 +703,12 @@ class CyberHUD(QWidget):
         self.config["background_opacity"] = self.background_opacity
         ConfigManager.save(self.config)
     
-    def update_stats(self):
-        """Обновляет все показатели"""
+    def update_fast_stats(self):
+        """Обновляет CPU, RAM, диск, сеть и время с проверкой изменений"""
+        changed = False
+        
         try:
-            # Время
+            # Время (всегда обновляем)
             now = datetime.now()
             self.time_label.setText(now.strftime("%H:%M:%S"))
             # Аптайм
@@ -705,7 +721,7 @@ class CyberHUD(QWidget):
         
         try:
             # CPU
-            cpu_percent = psutil.cpu_percent(interval=0.1)
+            cpu_percent = psutil.cpu_percent(interval=0.05)  # меньше блокировка
             cpu_freq = psutil.cpu_freq()
             
             # Делим частоту на 1000 для отображения в GHz
@@ -715,47 +731,80 @@ class CyberHUD(QWidget):
             else:
                 cpu_freq_str = "--"
             
-            self.cpu_percent_label.setText(f"{cpu_percent:.1f}%")
+            # Проверяем изменение CPU процента >0.5%
+            if abs(cpu_percent - self.last_cpu_percent) > 0.5:
+                self.cpu_percent_label.setText(f"{cpu_percent:.1f}%")
+                self.cpu_bar.setValue(int(cpu_percent))
+                self.last_cpu_percent = cpu_percent
+                changed = True
+            else:
+                # Обновляем текст всё равно, но без вызова update()
+                self.cpu_percent_label.setText(f"{cpu_percent:.1f}%")
+                self.cpu_bar.setValue(int(cpu_percent))
+            
+            # Частота и ядра обновляем всегда (редко меняются)
             self.cpu_freq_label.setText(f"{cpu_freq_str} GHz")
             self.cpu_cores_label.setText(f"{psutil.cpu_count(logical=False)} cores")
-            self.cpu_bar.setValue(int(cpu_percent))
         except Exception as e:
             print(f"Ошибка обновления CPU: {e}")
             self.cpu_percent_label.setText("--%")
             self.cpu_freq_label.setText("-- GHz")
             self.cpu_cores_label.setText("-- cores")
             self.cpu_bar.setValue(0)
+            changed = True
         
         try:
             # RAM
             mem = psutil.virtual_memory()
             used_gb = mem.used / (1024**3)
             total_gb = mem.total / (1024**3)
-            self.ram_used_label.setText(f"{used_gb:.1f} GB")
-            self.ram_total_label.setText(f"{total_gb:.1f} GB")
-            self.ram_percent_label.setText(f"{mem.percent:.1f}%")
-            self.ram_bar.setValue(int(mem.percent))
+            
+            # Проверяем изменение процента RAM >0.5%
+            if abs(mem.percent - self.last_ram_percent) > 0.5:
+                self.ram_used_label.setText(f"{used_gb:.1f} GB")
+                self.ram_total_label.setText(f"{total_gb:.1f} GB")
+                self.ram_percent_label.setText(f"{mem.percent:.1f}%")
+                self.ram_bar.setValue(int(mem.percent))
+                self.last_ram_percent = mem.percent
+                changed = True
+            else:
+                # Только текст без перерисовки
+                self.ram_used_label.setText(f"{used_gb:.1f} GB")
+                self.ram_total_label.setText(f"{total_gb:.1f} GB")
+                self.ram_percent_label.setText(f"{mem.percent:.1f}%")
+                self.ram_bar.setValue(int(mem.percent))
         except Exception as e:
             print(f"Ошибка обновления RAM: {e}")
             self.ram_used_label.setText("-- GB")
             self.ram_total_label.setText("-- GB")
             self.ram_percent_label.setText("--%")
             self.ram_bar.setValue(0)
+            changed = True
         
         try:
             # DISK (C:)
             disk = psutil.disk_usage("C:\\")
             used_disk = disk.used / (1024**3)
             free_disk = disk.free / (1024**3)
-            self.disk_used_label.setText(f"{used_disk:.1f} GB")
-            self.disk_free_label.setText(f"{free_disk:.1f} GB")
-            self.disk_percent_label.setText(f"{disk.percent:.1f}%")
-            self.disk_bar.setValue(int(disk.percent))
+            
+            if abs(disk.percent - self.last_disk_percent) > 0.5:
+                self.disk_used_label.setText(f"{used_disk:.1f} GB")
+                self.disk_free_label.setText(f"{free_disk:.1f} GB")
+                self.disk_percent_label.setText(f"{disk.percent:.1f}%")
+                self.disk_bar.setValue(int(disk.percent))
+                self.last_disk_percent = disk.percent
+                changed = True
+            else:
+                self.disk_used_label.setText(f"{used_disk:.1f} GB")
+                self.disk_free_label.setText(f"{free_disk:.1f} GB")
+                self.disk_percent_label.setText(f"{disk.percent:.1f}%")
+                self.disk_bar.setValue(int(disk.percent))
         except:
             self.disk_used_label.setText("--")
             self.disk_free_label.setText("--")
             self.disk_percent_label.setText("--%")
             self.disk_bar.setValue(0)
+            changed = True
         
         try:
             # NETWORK скорость
@@ -765,17 +814,33 @@ class CyberHUD(QWidget):
             if dt > 0:
                 down_mb = (net_io.bytes_recv - self.last_net_io.bytes_recv) / (1024**2) / dt
                 up_mb = (net_io.bytes_sent - self.last_net_io.bytes_sent) / (1024**2) / dt
-                self.net_down_label.setText(f"↓ {down_mb:.2f} MB/s")
-                self.net_up_label.setText(f"↑ {up_mb:.2f} MB/s")
+                
+                # Проверяем изменение скорости >0.01 MB/s
+                if abs(down_mb - self.last_net_down) > 0.01 or abs(up_mb - self.last_net_up) > 0.01:
+                    self.net_down_label.setText(f"↓ {down_mb:.2f} MB/s")
+                    self.net_up_label.setText(f"↑ {up_mb:.2f} MB/s")
+                    self.last_net_down = down_mb
+                    self.last_net_up = up_mb
+                    changed = True
+                else:
+                    self.net_down_label.setText(f"↓ {down_mb:.2f} MB/s")
+                    self.net_up_label.setText(f"↑ {up_mb:.2f} MB/s")
+                
                 self.last_net_io = net_io
                 self.last_time = now_time
         except Exception as e:
             print(f"Ошибка обновления сети: {e}")
             self.net_down_label.setText("↓ -- MB/s")
             self.net_up_label.setText("↑ -- MB/s")
+            changed = True
         
+        # Если были существенные изменения, вызываем перерисовку окна
+        if changed:
+            self.update()
+    
+    def update_top_processes(self):
+        """Обновляет список топ-процессов (вызывается раз в 5 секунд)"""
         try:
-            # TOP PROCESSES (исключаем System Idle Process)
             procs = []
             for p in psutil.process_iter(['pid', 'name', 'cpu_percent', 'memory_percent']):
                 try:
@@ -797,13 +862,18 @@ class CyberHUD(QWidget):
             top3 = procs[:3]
             
             labels = [self.top1_label, self.top2_label, self.top3_label]
+            current_texts = [labels[i].text() for i in range(3)]
+            
             for i, (name, cpu, mem) in enumerate(top3):
                 # Обрезаем имя процесса если слишком длинное
                 display_name = name[:15] + "..." if len(name) > 15 else name
-                labels[i].setText(f"{i+1}. {display_name} (CPU:{cpu:.1f}%, RAM:{mem:.1f}%)")
+                new_text = f"{i+1}. {display_name} (CPU:{cpu:.1f}%, RAM:{mem:.1f}%)"
+                if new_text != current_texts[i]:
+                    labels[i].setText(new_text)
             
             for i in range(len(top3), 3):
-                labels[i].setText(f"{i+1}. --")
+                if labels[i].text() != f"{i+1}. --":
+                    labels[i].setText(f"{i+1}. --")
         except Exception as e:
             print(f"Ошибка обновления процессов: {e}")
             self.top1_label.setText("1. --")
@@ -874,6 +944,19 @@ class CyberHUD(QWidget):
 # ==================== ТОЧКА ВХОДА ====================
 if __name__ == "__main__":
     import traceback
+    import ctypes
+    
+    # Строгая защита от запуска дублей через именованный мьютекс Windows
+    # Создаём мьютекс с глобальным именем (префикс "Global\\" для видимости во всех сессиях)
+    mutex_name = "Global\\CyberHUD_SingleInstance_Mutex"
+    mutex = ctypes.windll.kernel32.CreateMutexW(None, False, mutex_name)
+    last_error = ctypes.windll.kernel32.GetLastError()
+    
+    # Если мьютекс уже существует (ERROR_ALREADY_EXISTS = 183), значит программа уже запущена
+    if last_error == 183:
+        print("CyberHUD уже запущен! Завершение нового процесса.")
+        sys.exit(0)
+    
     sys.excepthook = lambda exc_type, exc_value, exc_traceback: (
         print("".join(traceback.format_exception(exc_type, exc_value, exc_traceback))),
         sys.exit(1)
