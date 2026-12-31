@@ -1,0 +1,26 @@
+# Build and distribution
+dist/
+build/
+__pycache__/
+*.spec
+*.pyc
+*.pyo
+*.pyd
+
+# Configuration
+config.json
+
+# OS generated
+.DS_Store
+Thumbs.db
+
+# IDE
+.vscode/
+.idea/
+
+# Logs
+*.log
+
+# Temporary files
+*.tmp
+*.temp

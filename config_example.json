@@ -1,0 +1,14 @@
+{
+  "window_position": {
+    "x": 100,
+    "y": 100
+  },
+  "window_size": {
+    "width": 320,
+    "height": 480
+  },
+  "theme": "cyber",
+  "background_opacity": 0.0,
+  "always_on_top": true,
+  "autostart": false
+}
