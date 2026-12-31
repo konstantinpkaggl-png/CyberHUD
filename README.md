@@ -89,9 +89,11 @@ CyberHUD/
 
 ## 📦 Релизы
 
-Готовые сборки доступны в разделе [Releases](https://github.com/KonstantinKolosov/CyberHUD/releases) репозитория. Скачайте `CyberHUD.exe` для использования без установки Python.
+Готовые сборки доступны в разделе [Releases](https://github.com/konstantinpkaggl-png/CyberHUD/releases) репозитория. Скачайте `CyberHUD.exe` для использования без установки Python.
 
-**Скачать последнюю версию:** [CyberHUD.exe](https://github.com/KonstantinKolosov/CyberHUD/releases/latest/download/CyberHUD.exe)
+**Скачать последнюю версию:** [CyberHUD.exe](https://github.com/konstantinpkaggl-png/CyberHUD/releases/latest/download/CyberHUD.exe)
+
+Первая версия v1.0.0 уже доступна для скачивания!
 
 ## 📄 Лицензия
 
@@ -190,9 +192,11 @@ CyberHUD/
 
 ## 📦 Releases
 
-Pre‑built releases are available in the [Releases](https://github.com/KonstantinKolosov/CyberHUD/releases) section. Download `CyberHUD.exe` to run without Python installation.
+Pre‑built releases are available in the [Releases](https://github.com/konstantinpkaggl-png/CyberHUD/releases) section. Download `CyberHUD.exe` to run without Python installation.
 
-**Download latest version:** [CyberHUD.exe](https://github.com/KonstantinKolosov/CyberHUD/releases/latest/download/CyberHUD.exe)
+**Download latest version:** [CyberHUD.exe](https://github.com/konstantinpkaggl-png/CyberHUD/releases/latest/download/CyberHUD.exe)
+
+First release v1.0.0 is now available for download!
 
 ## 📄 License
 
