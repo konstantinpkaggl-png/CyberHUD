@@ -1,4 +1,6 @@
 # CyberHUD Desktop Monitor
+![CyberHUD Preview](preview.png)
+
 ![Python](https://img.shields.io/badge/Python-3.8+-blue.svg)
 ![PyQt6](https://img.shields.io/badge/PyQt6-6.12-green.svg)
 ![Windows](https://img.shields.io/badge/Windows-10%2B-lightgrey)
@@ -7,7 +9,7 @@
 
 ## 📸 Скриншот
 
-![Скриншот виджета](screenshot.png)
+![Скриншот виджета](preview.png)
 
 ## ✨ Особенности
 
@@ -110,7 +112,7 @@ Lightweight and stylish system monitoring widget for Windows desktop. Displays r
 
 ## 📸 Screenshot
 
-![Widget screenshot](screenshot.png)
+![Widget screenshot](preview.png)
 
 ## ✨ Features
 
